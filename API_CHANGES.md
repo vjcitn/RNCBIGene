@@ -7,6 +7,24 @@ package in sync.
 
 ---
 
+## Unreleased
+
+### Added
+- `mapIdsNG(..., multi_vals = c("lex_first", "fail"))` -- how to treat keys with
+  several distinct values: `"lex_first"` returns the first in sorted order
+  (numeric for integer columns, else by character code), `"fail"` stops; `"-"`
+  is ignored when a real value exists.  Same rules as `map_ids_ng()` in
+  pyNCBIGene
+
+### Changed
+- The default OSN folder is `BiocNCBIParq_3_25`, named for the Bioconductor
+  version; cached taxon files carry that name too, e.g.
+  `BiocNCBIParq_3_25_gene_info_taxid9606.parquet`
+- `mapIdsNG()` previously returned whichever value came first in the file, so
+  some results can differ from 0.2.2
+
+---
+
 ## 0.1.x (current)
 
 ### Added

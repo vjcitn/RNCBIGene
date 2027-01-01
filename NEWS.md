@@ -1,3 +1,20 @@
+# RNCBIGene (unreleased)
+
+* `mapIdsNG()` gains `multi_vals`, for keys with several distinct values.
+  `"lex_first"` (the default) returns the first in sorted order; `"fail"` stops
+  and names the keys.  Previously the value returned depended on the row order
+  of the parquet files, so some results can differ from 0.2.2.
+* `mapIdsNG()` accepts GeneID keys given as text.
+* `cache_by_taxon()` and `freeze_taxon_cache()` store each file once, not twice.
+* Resources are read from `BiocNCBIParq_3_25`, a bucket folder named for the
+  Bioconductor version.  Its files can change while 3.25 is in devel and are
+  frozen four weeks before release.
+* Cached files are named for that folder, so data cached for one Bioconductor
+  version is not used for another.  Files cached by 0.2.2 are no longer used.
+* Cached taxa are matched exactly: taxid 10 no longer picks up files for 10090.
+* `available_ncbi_parquet()` and `ncbi_parquet_info()` ignore files in nested
+  bucket folders, such as dated ones.
+
 # RNCBIGene 0.2.2
 
 * Fix blank error message when `open_ncbi_gene()` is called without `taxid`

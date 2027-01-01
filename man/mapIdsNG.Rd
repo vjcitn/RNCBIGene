@@ -8,7 +8,8 @@ mapIdsNG(
   taxid = 9606L,
   keys = character(0),
   keytype = "Symbol",
-  column = "GeneID"
+  column = "GeneID",
+  multi_vals = c("lex_first", "fail")
 )
 }
 \arguments{
@@ -20,6 +21,15 @@ mapIdsNG(
 
 \item{column}{character(1) name of the output annotation column; use "Ensembl" to
 retrieve Ensembl gene identifiers via gene2ensembl.parquet}
+
+\item{multi_vals}{character(1) what to do when a key has several distinct values.
+\code{"lex_first"} (default) returns the first in sorted order: numeric for
+integer columns such as GeneID, otherwise by character code, whatever the
+locale.  \code{"fail"} stops with a message naming the keys and their values.
+NCBI's \code{"-"} (missing) is ignored when a key also has a real value.}
+}
+\value{
+named vector conformant to \code{keys}, with NA for unrecognised keys
 }
 \description{
 analog of mapIds from AnnotationDbi using lazy duckdb queries on NCBI Gene parquet
@@ -29,9 +39,19 @@ All filtering is pushed to duckdb before a single collect() retrieves only
   the matched rows and columns. Ensembl keytype or column requires gene2ensembl.parquet
   in the OSN bucket.
 }
+\section{Ambiguous keys}{
+
+With \code{"lex_first"} each column is resolved separately, so looking up two
+columns for the same ambiguous key can return values that belong to different
+genes.  Use \code{"fail"} where that matters.
+}
+
 \examples{
 if (is_online()) {
   mapIdsNG(keys = c("ORMDL3", "TP53", "XyZZY"), keytype = "Symbol",
            column = "GeneID")
+  # HBD is the symbol of two human genes
+  mapIdsNG(keys = "HBD")
+  try(mapIdsNG(keys = "HBD", multi_vals = "fail"))
 }
 }

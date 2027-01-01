@@ -1,9 +1,6 @@
 skip_if_offline <- function() skip_if_not(is_online(), "no internet connection")
 
-OSN_GOLDEN_URL <- paste0(
-  "https://mghp.osn.xsede.org/bir190004-bucket01/",
-  "BiocParquetNCBI/test_queries.json"
-)
+OSN_GOLDEN_URL <- RNCBIGene:::.osn_url("test_queries.json")
 
 test_that("golden queries pass against current bucket data", {
   skip_if_offline()
