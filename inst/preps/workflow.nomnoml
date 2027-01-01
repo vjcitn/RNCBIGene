@@ -30,10 +30,10 @@
   docker run rclone/rclone:latest;
   -v $RCLONE_CONFIG_DIR:/config/rclone;
   -v $PARQUET_DIR:/data;
-  copyto $1 osn:/bir190004-bucket01/BiocParquetNCBI/$1]
+  copyto $1 osn:/bir190004-bucket01/$OSN_FOLDER/$1]
 
 [<database> OSN bucket|
-  bir190004-bucket01/BiocParquetNCBI/]
+  bir190004-bucket01/BiocNCBIParq_3_25/]
 
 [RNCBIGene package|
   open_ncbi_gene();

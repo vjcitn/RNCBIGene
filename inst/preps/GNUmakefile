@@ -13,7 +13,9 @@
 #   make download              fetch all .gz files into a YYYYMMDD/ folder
 #   make parquet SRCDIR=...    convert that folder's .gz files to PARQUET_DIR
 #   make provenance SRCDIR=... HEAD-request NCBI FTP to record source dates
-#   make upload                push PARQUET_DIR contents to OSN bucket
+#   make upload                push PARQUET_DIR contents to the OSN folder named
+#                              in R/osn_folder.R; refused once it is frozen
+#   make freeze                mark that folder frozen, 4 weeks before release
 #   make all                   pull, download, parquet, provenance
 #   make clean SRCDIR=...      remove the downloaded .gz folder
 
@@ -41,7 +43,11 @@ SCRIPT_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
 
 PARQUET_DIR_GUARD = $(if $(PARQUET_DIR),,$(error PARQUET_DIR is not set -- export it before running this target))
 
-.PHONY: all download parquet provenance upload dispatch clean pull
+# The OSN folder is named once, in the package
+OSN_FOLDER ?= $(shell sed -n 's/^\.OSN_FOLDER <- "\(.*\)"$$/\1/p' $(SCRIPT_DIR)../../R/osn_folder.R)
+export OSN_FOLDER
+
+.PHONY: all download parquet provenance upload freeze dispatch clean pull
 
 all: pull download parquet provenance
 
@@ -82,6 +88,13 @@ upload: $(PARQUET_FILES) $(PROVENANCE)
 	$(PARQUET_DIR_GUARD)
 	$(if $(RCLONE_CONFIG_DIR),,$(error RCLONE_CONFIG_DIR is not set -- export it before running make upload))
 	sh $(SCRIPT_DIR)doall.sh
+
+# Uploads a marker file; putNCBI.sh refuses to write to a folder that has one.
+freeze:
+	$(PARQUET_DIR_GUARD)
+	$(if $(RCLONE_CONFIG_DIR),,$(error RCLONE_CONFIG_DIR is not set -- export it before running make freeze))
+	date -u +%Y-%m-%dT%H:%M:%SZ > $(PARQUET_DIR)/FROZEN
+	sh $(SCRIPT_DIR)putNCBI.sh FROZEN
 
 # ── Repository dispatch ───────────────────────────────────────────────────────
 # Notify RNCBIGene and pyNCBIGene CI that the bucket has been updated.
