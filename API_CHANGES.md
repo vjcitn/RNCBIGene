@@ -7,6 +7,21 @@ package in sync.
 
 ---
 
+## Unreleased
+
+### Added
+- `mapIdsNG(..., multi_vals = c("lex_first", "fail"))` -- how to treat keys with
+  several distinct values: `"lex_first"` returns the first in sorted order
+  (numeric for integer columns, else by character code), `"fail"` stops; `"-"`
+  is ignored when a real value exists.  Same rules as `map_ids_ng()` in
+  pyNCBIGene
+
+### Changed
+- `mapIdsNG()` previously returned whichever value came first in the file, so
+  some results can differ from 0.2.2
+
+---
+
 ## 0.1.x (current)
 
 ### Added

@@ -184,6 +184,18 @@ mapIdsNG(
 The result is a named vector conformant to the input `keys`, with `NA` for
 unrecognised identifiers.
 
+Some keys have more than one value: _HBD_ is the symbol of two human genes.  By
+default `mapIdsNG()` returns the first value in sorted order.  Use
+`multi_vals = "fail"` to stop instead and see the alternatives.
+
+```{r lkmulti}
+mapIdsNG(keys = "HBD")
+try(mapIdsNG(keys = "HBD", multi_vals = "fail"))
+```
+
+Each column is resolved separately, so for an ambiguous key two lookups can
+return values that belong to different genes.
+
 ## Symbol to chromosomal map location
 
 ```{r lkmaploc}

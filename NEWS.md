@@ -1,3 +1,12 @@
+# RNCBIGene (unreleased)
+
+* `mapIdsNG()` gains `multi_vals`, for keys with several distinct values.
+  `"lex_first"` (the default) returns the first in sorted order; `"fail"` stops
+  and names the keys.  Previously the value returned depended on the row order
+  of the parquet files, so some results can differ from 0.2.2.
+* `mapIdsNG()` accepts GeneID keys given as text.
+* `cache_by_taxon()` and `freeze_taxon_cache()` store each file once, not twice.
+
 # RNCBIGene 0.2.2
 
 * Fix blank error message when `open_ncbi_gene()` is called without `taxid`
