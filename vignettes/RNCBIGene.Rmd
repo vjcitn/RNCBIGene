@@ -436,6 +436,10 @@ open_ncbi_gene("gene_info", taxid = 9606L) |>
   dplyr::collect()
 ```
 
+Bucket folders are named for Bioconductor versions, such as
+`BiocNCBIParq_3_25`, and cached files carry that name.  A package for another
+Bioconductor version therefore fetches its own copies.
+
 To refresh a cached resource (e.g. after uploading a new parquet to the bucket):
 
 ```{r lkcacherefresh, eval=FALSE}

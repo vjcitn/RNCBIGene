@@ -2,7 +2,7 @@
 .rncbigene_env <- new.env(parent = emptyenv())
 
 ngurl <- function(gres = "gene2pubmed") {
-  sprintf("https://mghp.osn.xsede.org/bir190004-bucket01/BiocParquetNCBI/%s.parquet", gres)
+  .osn_url(paste0(gres, ".parquet"))
 }
 
 # Taxid column name differs across resources; all use "#tax_id" except these.
@@ -29,21 +29,17 @@ ngurl <- function(gres = "gene2pubmed") {
 
 # Return the local BiocFileCache path for (gres, taxid) if it exists, else NULL.
 # Prefers a live cache entry; falls back to any frozen snapshot with a message.
-# Query uses the prefix WITHOUT .parquet so it matches both
-#   "gene_info_taxid9606.parquet"           (live)
-#   "gene_info_taxid9606_frozen_TAG.parquet" (frozen)
 .cached_parquet_path <- function(gres, taxid) {
   if (is.null(taxid)) return(NULL)
-  prefix <- sprintf("%s_taxid%s", gres, taxid)
-  pa     <- BiocFileCache::bfcquery(.ncbi_cache(), prefix, field = "rname")
+  pa <- .taxon_entries(.ncbi_cache(), taxid)
+  pa <- pa[pa$resource == gres, ]
 
-  live <- pa[!grepl("_frozen_", pa$rname), ]
+  live <- pa[!pa$frozen, ]
   if (nrow(live) >= 1L) return(live$rpath[1L])
 
-  frozen <- pa[grepl("_frozen_", pa$rname), ]
+  frozen <- pa[pa$frozen, ]
   if (nrow(frozen) >= 1L) {
-    tag <- sub(sprintf(".*_taxid%s_frozen_([^.]+)\\.parquet$", taxid),
-               "\\1", frozen$rname[1L])
+    tag <- frozen$tag[1L]
     message(sprintf(
       "No live cache for '%s' taxid %s; using frozen snapshot '%s'. Run cache_by_taxon(%s) to refresh.",
       gres, taxid, tag, taxid))
@@ -55,8 +51,8 @@ ngurl <- function(gres = "gene2pubmed") {
 
 # Return the path of a frozen snapshot, or stop() if not found.
 .frozen_parquet_path <- function(gres, taxid, tag) {
-  key <- sprintf("%s_taxid%s_frozen_%s.parquet", gres, taxid, tag)
-  pa  <- BiocFileCache::bfcquery(.ncbi_cache(), key, field = "rname")
+  pa <- .taxon_entries(.ncbi_cache(), taxid)
+  pa <- pa[pa$resource == gres & pa$tag %in% tag, ]
   if (nrow(pa) == 1L) return(pa$rpath)
   stop(sprintf(
     "No frozen snapshot '%s' found for resource '%s' taxid %s.\nCall freeze_taxon_cache(%s, tag='%s') first.",

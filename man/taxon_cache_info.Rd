@@ -15,7 +15,9 @@ taxon_cache_info(taxid = NULL, cache = .ncbi_cache())
 data.frame with columns \code{rname}, \code{rpath}, \code{create_time}
 }
 \description{
-list taxon-specific parquets stored in BiocFileCache
+Entries are specific to the OSN folder this package version reads, which is
+named for a Bioconductor version.  Files cached for another version are not
+listed, used, or removed.
 }
 \examples{
 taxon_cache_info()

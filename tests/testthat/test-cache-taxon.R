@@ -29,7 +29,7 @@ test_that("taxon_cache_info reflects a cached entry", {
     info <- taxon_cache_info(10090L)
     expect_s3_class(info, "data.frame")
     expect_true(nrow(info) >= 1L)
-    expect_true("gene_orthologs_taxid10090.parquet" %in% info$rname)
+    expect_true(RNCBIGene:::.taxon_key("gene_orthologs", 10090L) %in% info$rname)
     expect_true("create_time" %in% colnames(info))
   })
 })
@@ -203,8 +203,8 @@ test_that("caching, refreshing and freezing store each file only once", {
   skip_if_offline()
   with_tmp_cache({
     cache <- RNCBIGene:::.ncbi_cache()
-    live   <- "gene_orthologs_taxid10090.parquet"
-    frozen <- "gene_orthologs_taxid10090_frozen_v1.parquet"
+    live   <- RNCBIGene:::.taxon_key("gene_orthologs", 10090L)
+    frozen <- RNCBIGene:::.taxon_key("gene_orthologs", 10090L, "v1")
     expect_stored <- function(rnames) {
       expect_setequal(BiocFileCache::bfcinfo(cache)$rname, rnames)
       expect_length(list.files(BiocFileCache::bfccache(cache),

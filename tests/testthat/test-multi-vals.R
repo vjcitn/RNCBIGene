@@ -13,7 +13,7 @@ with_small_cache <- function(code) {
     names(df)[1] <- "#tax_id"
     f <- tempfile(fileext = ".parquet")
     arrow::write_parquet(df, f)
-    BiocFileCache::bfcadd(env$cache, sprintf("%s_taxid9606.parquet", gres),
+    BiocFileCache::bfcadd(env$cache, RNCBIGene:::.taxon_key(gres, 9606L),
                           fpath = f, action = "move")
   }
   put(data.frame(tax = 9606L, GeneID = c(100187828L, 3045L, 7157L, 1L),

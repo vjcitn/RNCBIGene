@@ -17,6 +17,9 @@ package in sync.
   pyNCBIGene
 
 ### Changed
+- The default OSN folder is `BiocNCBIParq_3_25`, named for the Bioconductor
+  version; cached taxon files carry that name too, e.g.
+  `BiocNCBIParq_3_25_gene_info_taxid9606.parquet`
 - `mapIdsNG()` previously returned whichever value came first in the file, so
   some results can differ from 0.2.2
 

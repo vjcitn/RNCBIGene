@@ -13,38 +13,13 @@ is_online <- function(site="http://example.com/") {
   error   = function(e) FALSE)
 }
 
-.osn_bucket_to_cache <- function(
-    entity, folder = "BiocParquetNCBI",
-    prefix = "https://mghp.osn.xsede.org/bir190004-bucket01/",
-    ca = BiocFileCache::BiocFileCache()) {
-  pa <- bfcquery(ca, entity)
-  if (nrow(pa) > 1) {
-    stop(sprintf(
-      "%s has multiple instances in cache, please inspect.",
-      entity
-    ))
-  } else if (nrow(pa) == 1) {
-    return(pa$rpath)
-  }
-  target <- paste0(prefix, folder, "/", entity)
-  tf <- tempfile(entity) # for metadata
-  download.file(target, tf)
-  bfcrpath(ca, tf, action = "copy")
-}
-
-
-OSN_LISTING_URL <- paste0(
-  "https://mghp.osn.xsede.org/bir190004-bucket01",
-  "?prefix=BiocParquetNCBI/")
-
-OSN_PROVENANCE_URL <- paste0(
-  "https://mghp.osn.xsede.org/bir190004-bucket01/",
-  "BiocParquetNCBI/provenance.json")
-
-# Keys of the parquet files directly in the BiocParquetNCBI folder.  The bucket
-# listing is recursive, so files in nested (e.g. dated) folders are dropped.
-.top_level_parquet <- function(keys) {
-  grepl("^BiocParquetNCBI/[^/]+\\.parquet$", keys)
+.osn_bucket_to_cache <- function(entity, ca = BiocFileCache::BiocFileCache()) {
+  key <- paste0(.OSN_FOLDER, "/", entity)
+  pa  <- BiocFileCache::bfcquery(ca, key, field = "rname", exact = TRUE)
+  if (nrow(pa) >= 1L) return(pa$rpath[1L])
+  tf <- tempfile(fileext = paste0("_", entity))
+  download.file(.osn_url(entity), tf, mode = "wb")
+  BiocFileCache::bfcadd(ca, rname = key, fpath = tf, action = "move")
 }
 
 #' list parquet resources available in the OSN bucket
@@ -154,8 +129,9 @@ cache_by_taxon <- function(
   names(paths) <- resources
 
   for (gres in resources) {
-    key      <- sprintf("%s_taxid%s.parquet", gres, taxid)
-    existing <- BiocFileCache::bfcquery(cache, key, field = "rname")
+    key      <- .taxon_key(gres, taxid)
+    existing <- .taxon_entries(cache, taxid)
+    existing <- existing[existing$rname == key, ]
 
     if (nrow(existing) == 1L && !force) {
       if (verbose) message(sprintf("  %s: already cached", key))
@@ -173,7 +149,7 @@ cache_by_taxon <- function(
     DBI::dbExecute(ncbi_gene_con(), sprintf(
       "COPY (SELECT * FROM %s WHERE \"%s\" = %s)
        TO '%s' (FORMAT parquet, COMPRESSION zstd, COMPRESSION_LEVEL 15)",
-      vname, taxcol, taxid, tmp))
+      vname, taxcol, .taxid_text(taxid), tmp))
 
     if (nrow(existing) == 1L && force)
       BiocFileCache::bfcremove(cache, existing$rid)
@@ -187,6 +163,10 @@ cache_by_taxon <- function(
 
 #' list taxon-specific parquets stored in BiocFileCache
 #'
+#' Entries are specific to the OSN folder this package version reads, which is
+#' named for a Bioconductor version.  Files cached for another version are not
+#' listed, used, or removed.
+#'
 #' @param taxid integer(1) or NULL; when NULL lists all cached taxon parquets
 #' @param cache a \code{BiocFileCache} object
 #' @return data.frame with columns \code{rname}, \code{rpath}, \code{create_time}
@@ -195,9 +175,7 @@ cache_by_taxon <- function(
 #' @export
 taxon_cache_info <- function(taxid = NULL,
                               cache = .ncbi_cache()) {
-  pattern <- if (is.null(taxid)) "_taxid" else sprintf("_taxid%s", taxid)
-  pa <- BiocFileCache::bfcquery(cache, pattern, field = "rname")
-  as.data.frame(pa[, c("rname", "rpath", "create_time")])
+  .taxon_entries(cache, taxid)[, c("rname", "rpath", "create_time")]
 }
 
 #' remove taxon-specific parquets from BiocFileCache
@@ -215,9 +193,8 @@ taxon_cache_info <- function(taxid = NULL,
 #' clear_taxon_cache()        # removes everything cached by cache_by_taxon
 #' @export
 clear_taxon_cache <- function(taxid = NULL, cache = .ncbi_cache()) {
-  pattern <- if (is.null(taxid)) "_taxid" else sprintf("_taxid%s", taxid)
-  pa <- BiocFileCache::bfcquery(cache, pattern, field = "rname")
-  pa <- pa[!grepl("_frozen_", pa$rname), ]   # never remove frozen snapshots
+  pa <- .taxon_entries(cache, taxid)
+  pa <- pa[!pa$frozen, ]   # never remove frozen snapshots
   if (nrow(pa) == 0L) {
     message("No live cached entries found.")
     return(invisible(character(0)))
@@ -260,36 +237,34 @@ freeze_taxon_cache <- function(taxid, tag,
   stopifnot(is.character(tag), length(tag) == 1L, nchar(tag) > 0L)
 
   # reject tag if already present (unless force)
-  existing_tag <- BiocFileCache::bfcquery(cache,
-    sprintf("_frozen_%s\\.parquet", tag), field = "rname")
+  existing_tag <- .taxon_entries(cache)
+  existing_tag <- existing_tag[existing_tag$tag %in% tag, ]
   if (nrow(existing_tag) > 0L && !force)
     stop(sprintf(
       "Tag '%s' already exists in cache. Use force=TRUE to overwrite.", tag))
 
   # default resources: whatever is live-cached for this taxon
   if (is.null(resources)) {
-    live_all <- BiocFileCache::bfcquery(cache,
-      sprintf("_taxid%s\\.parquet", taxid), field = "rname")
-    live_all  <- live_all[!grepl("_frozen_", live_all$rname), ]
+    live_all <- .taxon_entries(cache, taxid)
+    live_all <- live_all[!live_all$frozen, ]
     if (nrow(live_all) == 0L)
       stop(sprintf("No live cache found for taxid %s. Run cache_by_taxon(%s) first.", taxid, taxid))
-    resources <- sub(sprintf("_taxid%s\\.parquet", taxid), "", live_all$rname)
+    resources <- live_all$resource
   }
 
   paths <- character(length(resources))
   names(paths) <- resources
 
   for (gres in resources) {
-    live_key <- sprintf("%s_taxid%s.parquet", gres, taxid)
-    live     <- BiocFileCache::bfcquery(cache, live_key, field = "rname")
-    live     <- live[!grepl("_frozen_", live$rname), ]
+    entries <- .taxon_entries(cache, taxid)
+    live    <- entries[entries$rname == .taxon_key(gres, taxid), ]
     if (nrow(live) == 0L)
       stop(sprintf(
         "No live cache for '%s' taxid %s. Run cache_by_taxon(%s) first.",
         gres, taxid, taxid))
 
-    frozen_key <- sprintf("%s_taxid%s_frozen_%s.parquet", gres, taxid, tag)
-    old_frozen <- BiocFileCache::bfcquery(cache, frozen_key, field = "rname")
+    frozen_key <- .taxon_key(gres, taxid, tag)
+    old_frozen <- entries[entries$rname == frozen_key, ]
     if (nrow(old_frozen) == 1L && force)
       BiocFileCache::bfcremove(cache, old_frozen$rid)
 
@@ -316,7 +291,7 @@ freeze_taxon_cache <- function(taxid, tag,
 #' cached_ncbi_resources()
 #' @export
 cached_ncbi_resources <- function(cache = .ncbi_cache()) {
-  pa <- BiocFileCache::bfcquery(cache, "_taxid", field = "rname")
+  pa <- .taxon_entries(cache)
   if (nrow(pa) == 0L) {
     message("No resources cached. Run cache_by_taxon() to cache resources locally.")
     return(invisible(
@@ -325,15 +300,7 @@ cached_ncbi_resources <- function(cache = .ncbi_cache()) {
                  stringsAsFactors=FALSE)
     ))
   }
-  rnames <- pa$rname
-  frozen <- grepl("_frozen_", rnames)
-  taxid  <- as.integer(sub(".*_taxid([0-9]+).*", "\\1", rnames))
-  res    <- sub("_taxid[0-9]+.*\\.parquet$", "", rnames)
-  tag    <- ifelse(frozen,
-                   sub(".*_frozen_([^.]+)\\.parquet$", "\\1", rnames),
-                   NA_character_)
-  data.frame(resource = res, taxid = taxid, frozen = frozen, tag = tag,
-             rpath = pa$rpath, stringsAsFactors = FALSE)
+  pa[, c("resource", "taxid", "frozen", "tag", "rpath")]
 }
 
 #' download a parquet file from the OSN bucket to local BiocFileCache

@@ -1,8 +1,8 @@
 # Offline: a bucket listing that also holds a dated folder of older copies.
 test_that("files in nested bucket folders are ignored", {
   entry <- function(key, size) sprintf(
-    "<Contents><Key>BiocParquetNCBI/%s</Key><LastModified>2027-01-01T00:00:00Z</LastModified><Size>%d</Size></Contents>",
-    key, size)
+    "<Contents><Key>%s/%s</Key><LastModified>2027-01-01T00:00:00Z</LastModified><Size>%d</Size></Contents>",
+    RNCBIGene:::.OSN_FOLDER, key, size)
   listing <- tempfile()
   writeLines(paste0("<ListBucketResult>", paste(c(
     entry("2026-07-22/gene2go.parquet", 1L), entry("2026-07-22/gene_info.parquet", 2L),
