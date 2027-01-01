@@ -171,9 +171,8 @@ cache_by_taxon <- function(
     if (nrow(existing) == 1L && force)
       BiocFileCache::bfcremove(cache, existing$rid)
 
-    rid           <- BiocFileCache::bfcadd(cache, rname = key,
-                                            fpath = tmp, action = "move")
-    paths[[gres]] <- BiocFileCache::bfcrpath(cache, rid)
+    paths[[gres]] <- BiocFileCache::bfcadd(cache, rname = key,
+                                           fpath = tmp, action = "move")
     if (verbose) message(sprintf("  %s: done", key))
   }
   invisible(paths)
@@ -289,9 +288,8 @@ freeze_taxon_cache <- function(taxid, tag,
 
     tmp <- tempfile(fileext = ".parquet")
     file.copy(live$rpath, tmp)
-    rid          <- BiocFileCache::bfcadd(cache, rname = frozen_key,
+    paths[[gres]] <- BiocFileCache::bfcadd(cache, rname = frozen_key,
                                            fpath = tmp, action = "move")
-    paths[[gres]] <- BiocFileCache::bfcrpath(cache, rid)
     message(sprintf("  frozen: %s", frozen_key))
   }
   invisible(paths)

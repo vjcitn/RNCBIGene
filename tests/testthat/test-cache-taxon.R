@@ -196,3 +196,38 @@ test_that("cached result has no #tax_id column", {
     expect_false("#tax_id" %in% cols)
   })
 })
+
+# taxon_cache_info() only lists entries whose names match the taxon pattern, so
+# this counts everything in the cache, including any stray second copies.
+test_that("caching, refreshing and freezing store each file only once", {
+  skip_if_offline()
+  with_tmp_cache({
+    cache <- RNCBIGene:::.ncbi_cache()
+    live   <- "gene_orthologs_taxid10090.parquet"
+    frozen <- "gene_orthologs_taxid10090_frozen_v1.parquet"
+    expect_stored <- function(rnames) {
+      expect_setequal(BiocFileCache::bfcinfo(cache)$rname, rnames)
+      expect_length(list.files(BiocFileCache::bfccache(cache),
+                               pattern = "\\.parquet$"), length(rnames))
+    }
+
+    paths <- cache_by_taxon(10090L, resources = "gene_orthologs",
+                            verbose = FALSE)
+    expect_stored(live)
+    # the returned path is the cached file itself, as a second call finds it
+    again <- cache_by_taxon(10090L, resources = "gene_orthologs",
+                            verbose = FALSE)
+    expect_equal(unname(paths[["gene_orthologs"]]),
+                 unname(again[["gene_orthologs"]]))
+
+    cache_by_taxon(10090L, resources = "gene_orthologs",
+                   force = TRUE, verbose = FALSE)
+    expect_stored(live)
+
+    freeze_taxon_cache(10090L, tag = "v1", resources = "gene_orthologs")
+    expect_stored(c(live, frozen))
+
+    clear_taxon_cache(10090L)
+    expect_stored(frozen)
+  })
+})
