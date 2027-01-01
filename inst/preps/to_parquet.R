@@ -35,25 +35,50 @@ dbExecute(con, "SET max_temp_directory_size='20GiB'")
 # skip the row groups that hold other organisms.
 dbExecute(con, "SET preserve_insertion_order=true")
 
-# Stream from text to parquet without holding the table in memory.
-# A row that cannot be read stops the build; ignore_errors would drop it
-# silently.
+# Column types are declared here, not guessed by DuckDB from the start of the
+# file, so they stay the same from one NCBI release to the next.  Any column
+# not listed, including one NCBI adds later, is kept as text exactly as written.
 #
-# DuckDB guesses column types from the start of the file.  In gene2refseq these
-# columns look numeric there but hold '-' further on, so they are declared as
-# text, which is also how they come out in gene2accession.
-text_cols <- if (sub("\\.gz$", "", basename(gz_file)) == "gene2refseq")
-  c("genomic_nucleotide_gi", "start_position_on_the_genomic_accession",
-    "end_position_on_the_genomic_accession")
-types <- if (length(text_cols))
-  sprintf(", types = {%s}", paste0("'", text_cols, "': 'VARCHAR'", collapse = ", ")) else ""
+# Always present.  A '-' or other non-integer here stops the build.
+id_cols <- c("#tax_id", "GeneID", "Other_tax_id", "Other_GeneID", "PubMed_ID",
+             "NCBI_tax_id", "UniProtKB_tax_id", "Modification_date")
+# NCBI writes '-' where these are missing; it becomes NULL.  Any other
+# non-integer stops the build.
+nullable_cols <- c("RNA_nucleotide_gi", "protein_gi", "genomic_nucleotide_gi",
+                   "mature_peptide_gi",
+                   "start_position_on_the_genomic_accession",
+                   "end_position_on_the_genomic_accession")
 
+gz  <- gzfile(gz_file, "rt")
+hdr <- strsplit(readLines(gz, n = 1L), "\t", fixed = TRUE)[[1]]
+close(gz)
+
+select <- vapply(hdr, function(col) {
+  if (col %in% id_cols)
+    sprintf('CAST("%s" AS BIGINT) AS "%s"', col, col)
+  else if (col %in% nullable_cols)
+    sprintf('CAST(NULLIF("%s", \'-\') AS BIGINT) AS "%s"', col, col)
+  else
+    sprintf('"%s"', col)
+}, character(1))
+
+# All NCBI files but this one are already grouped by organism.
+order_by <- if ("NCBI_tax_id" %in% hdr)
+  'ORDER BY CAST("NCBI_tax_id" AS BIGINT), "#NCBI_protein_accession",
+     "UniProtKB_protein_accession"' else ""
+
+# Stream from text to parquet.  A row that cannot be read stops the build;
+# ignore_errors would drop it silently.  NCBI does not quote fields, so a
+# quotation mark is ordinary text.
 dbExecute(con, sprintf(
-  "COPY (SELECT * FROM read_csv_auto('%s',
-     delim        = '\t',
-     header       = true,
-     compression  = 'gzip'%s)) TO '%s'
+  "COPY (SELECT %s FROM read_csv('%s',
+     delim       = '\t',
+     header      = true,
+     quote       = '',
+     escape      = '',
+     all_varchar = true,
+     compression = 'gzip') %s) TO '%s'
    (FORMAT parquet, COMPRESSION zstd, COMPRESSION_LEVEL 15)",
-  gz_file, types, parquet_file))
+  paste(select, collapse = ", "), gz_file, order_by, parquet_file))
 
 message(sprintf("wrote %s", parquet_file))
