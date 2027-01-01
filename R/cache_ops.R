@@ -41,6 +41,12 @@ OSN_PROVENANCE_URL <- paste0(
   "https://mghp.osn.xsede.org/bir190004-bucket01/",
   "BiocParquetNCBI/provenance.json")
 
+# Keys of the parquet files directly in the BiocParquetNCBI folder.  The bucket
+# listing is recursive, so files in nested (e.g. dated) folders are dropped.
+.top_level_parquet <- function(keys) {
+  grepl("^BiocParquetNCBI/[^/]+\\.parquet$", keys)
+}
+
 #' list parquet resources available in the OSN bucket
 #'
 #' Queries the bucket's S3 listing endpoint and returns the current set of
@@ -56,6 +62,7 @@ available_ncbi_parquet <- function() {
   xml  <- paste(readLines(OSN_LISTING_URL, warn = FALSE), collapse = "")
   keys <- regmatches(xml,
     gregexpr("(?<=<Key>)[^<]+\\.parquet(?=</Key>)", xml, perl = TRUE))[[1]]
+  keys <- keys[.top_level_parquet(keys)]
   if (length(keys) == 0L)
     stop("Bucket listing returned no parquet files -- check the OSN URL.")
   sort(basename(keys))
@@ -90,10 +97,10 @@ ncbi_parquet_info <- function() {
     key  <- extract(b, "Key")
     size <- extract(b, "Size")
     lm   <- extract(b, "LastModified")
-    data.frame(resource = basename(key), size_bytes = as.numeric(size),
+    data.frame(key = key, resource = basename(key), size_bytes = as.numeric(size),
                bucket_modified = lm, stringsAsFactors = FALSE)
   }))
-  info <- info[grepl("\\.parquet$", info$resource), ]
+  info <- info[.top_level_parquet(info$key), names(info) != "key"]
 
   prov <- tryCatch({
     json <- paste(readLines(OSN_PROVENANCE_URL, warn = FALSE), collapse = "")

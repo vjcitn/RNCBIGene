@@ -6,6 +6,8 @@
   of the parquet files, so some results can differ from 0.2.2.
 * `mapIdsNG()` accepts GeneID keys given as text.
 * `cache_by_taxon()` and `freeze_taxon_cache()` store each file once, not twice.
+* `available_ncbi_parquet()` and `ncbi_parquet_info()` ignore files in nested
+  bucket folders, such as dated ones.
 
 # RNCBIGene 0.2.2
 
